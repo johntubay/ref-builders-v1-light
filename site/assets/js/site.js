@@ -4,6 +4,20 @@
   var d=document, w=window, html=d.documentElement;
   var reduce=w.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+  /* smooth scrolling (Lenis, as in the Pruneyard build): mouse and trackpad only, paused while the mobile menu is open */
+  var lenis=null;
+  if(w.Lenis && !reduce && w.matchMedia("(pointer: fine)").matches){
+    lenis=new w.Lenis({duration:1.2,smoothWheel:true});
+    (function raf(t){ lenis.raf(t); requestAnimationFrame(raf); })(0);
+    new MutationObserver(function(){ d.body.classList.contains("menu-open")?lenis.stop():lenis.start(); }).observe(d.body,{attributes:true,attributeFilter:["class"]});
+    d.addEventListener("click",function(e){
+      var a=e.target.closest&&e.target.closest('a[href*="#"]'); if(!a) return;
+      var u=new URL(a.href,location.href); if(u.pathname!==location.pathname||!u.hash) return;
+      var t=d.getElementById(decodeURIComponent(u.hash.slice(1))); if(!t) return;
+      e.preventDefault(); lenis.scrollTo(t,{offset:-110}); history.replaceState(null,"",u.hash);
+    });
+  }
+
   /* header: solid + shrink on scroll */
   var hdr=d.querySelector(".hdr");
   function onScroll(){ if(hdr) hdr.classList.toggle("is-solid", w.scrollY>40); }
@@ -101,8 +115,26 @@
   /* reveal on scroll */
   /* step cards start fully masked (clip-path), which browsers count as 0% visible,
      so they get their own trigger that fires as soon as the card's box reaches the screen */
-  var masked=d.querySelectorAll(".scard.rv,.xcard");
-  var targets=[].filter.call(d.querySelectorAll(".rv,.split,.wipe,.roof-draw,[data-io]"),function(t){return !t.matches(".scard.rv")});
+  /* all text blurs in: tag text blocks that are not already part of a reveal, staggered within each group */
+  var TXT="main p, main li, main h3, main h4, main .tag, main small, main figcaption, .fband p, .fband li, .fband .fcon, .ftr p, .ftr li, .ftr h3, .ftr__bot>*";
+  var SKIP=".rv,.split,.tx,.wipe,form,.acc__a,.amap,.mq,.hero__media,.dd,nav,svg,.cmap,.glass,.svr,.xcard,.vcard,.scard,.pcard,.sx,.ab__stat,.ab__note,.seal,.fq-badge,.ihero__toc,.ihero__tags,.stage__card";
+  var groups=new Map();
+  [].forEach.call(d.querySelectorAll(TXT),function(el){
+    if(el.closest(SKIP)||el.querySelector(".rv,.split")) return;
+    if(!el.textContent.trim()) return;
+    var n=groups.get(el.parentNode)||0; groups.set(el.parentNode,n+1);
+    el.classList.add("tx"); el.style.setProperty("--d",Math.min(n,6));
+  });
+
+  /* masked elements (clip-path) count as 0% visible, so they get their own trigger that fires as soon as their box reaches the screen */
+  var masked=d.querySelectorAll(".scard.rv,.xcard,.wipe");
+  var targets=[].filter.call(d.querySelectorAll(".rv,.split,.tx,.roof-draw,[data-io]"),function(t){return !t.matches(".scard.rv, .ftr .tx")});
+  /* footer text sits at the very bottom of the page, below the usual trigger line, so it reveals as soon as any of it is on screen */
+  var ftx=d.querySelectorAll(".ftr .tx");
+  if("IntersectionObserver" in w && !reduce){
+    var fio=new IntersectionObserver(function(es){ es.forEach(function(e){ if(e.isIntersecting){ e.target.classList.add("in"); fio.unobserve(e.target);} }); },{threshold:0});
+    ftx.forEach(function(t){fio.observe(t)});
+  } else { ftx.forEach(function(t){t.classList.add("in")}); }
   if("IntersectionObserver" in w && !reduce){
     var io=new IntersectionObserver(function(es){
       es.forEach(function(e){ if(e.isIntersecting){ e.target.classList.add("in"); io.unobserve(e.target);} });
@@ -162,7 +194,7 @@
   /* project slider: drag + buttons + progress */
   d.querySelectorAll(".pslider").forEach(function(sl){
     var tr=sl.querySelector(".ptrack"), bar=sl.querySelector(".pbar i"), prev=sl.querySelector("[data-prev]"), next=sl.querySelector("[data-next]");
-    function step(){ var c=tr.querySelector(".pcard"); return c? c.getBoundingClientRect().width+24 : 400; }
+    function step(){ var c=tr.querySelector(".pcard, .svr"); return c? c.getBoundingClientRect().width+24 : 400; }
     prev&&prev.addEventListener("click",function(){tr.scrollBy({left:-step(),behavior:reduce?"auto":"smooth"})});
     next&&next.addEventListener("click",function(){tr.scrollBy({left:step(),behavior:reduce?"auto":"smooth"})});
     function prog(){ if(!bar) return; var max=tr.scrollWidth-tr.clientWidth, vis=tr.clientWidth/tr.scrollWidth; bar.style.width=(vis*100)+"%"; bar.style.transform="translateX("+(max>0? (tr.scrollLeft/max)*((1-vis)/vis)*100 : 0)+"%)"; }
@@ -311,5 +343,43 @@
     w.addEventListener("scroll",ireq,{passive:true});
     w.addEventListener("resize",ireq);
     iframe();
+  }
+
+  /* homepage (Pruneyard-style): the hero shrinks into a rounded frame as you scroll, its text drifts up and fades;
+     the closing form band zooms up to full size with its corners tightening */
+  var hero=d.querySelector(".hero"), hmedia=hero&&hero.querySelector(".hero__media"), hvid=hero&&hero.querySelector(".hero__media video"), hin=hero&&hero.querySelector(".hero__in");
+  var hband=!d.body.classList.contains("inner")&&d.querySelector(".fband__panel");
+  var hinset=!d.body.classList.contains("inner")&&d.querySelector(".inset");
+  if((hero||hband||hinset)&&!reduce){
+    var cl=function(v){return v<0?0:v>1?1:v;}, htk=false;
+    var hframe=function(){
+      htk=false;
+      var vh=w.innerHeight;
+      if(hero&&hmedia){
+        var p=cl(w.scrollY/Math.max(1,hero.offsetHeight));
+        hmedia.style.clipPath=p>0?"inset("+(7*p).toFixed(2)+"% "+(3*p).toFixed(2)+"% 0% "+(3*p).toFixed(2)+"% round "+(28*p).toFixed(1)+"px)":"";
+        if(hvid) hvid.style.transform="scale("+(1+.12*p).toFixed(4)+") translateY("+(8*p).toFixed(2)+"%)";
+        if(hin){ hin.style.transform="translateY("+(-18*p).toFixed(2)+"%)"; hin.style.opacity=(1-.8*p).toFixed(3); }
+      }
+      if(hinset){ /* featured projects: shrinks smoothly as it scrolls up and away */
+        var ir=hinset.getBoundingClientRect();
+        if(ir.top<vh&&ir.bottom>0){
+          var k=cl((vh-ir.bottom)/(vh*.6));
+          hinset.style.transform="scale("+(1-.1*k).toFixed(4)+")";
+          hinset.style.borderRadius=(28+28*k).toFixed(1)+"px";
+        }
+      }
+      if(hband){
+        var r=hband.getBoundingClientRect();
+        if(r.top<vh&&r.bottom>0){
+          var q=cl((vh-r.top)/(vh*.7));
+          hband.style.transform="scale("+(.92+.08*q).toFixed(4)+")";
+          hband.style.borderRadius=(48-22*q).toFixed(1)+"px";
+        }
+      }
+    };
+    w.addEventListener("scroll",function(){ if(!htk){htk=true;requestAnimationFrame(hframe);} },{passive:true});
+    w.addEventListener("resize",hframe);
+    hframe();
   }
 })();

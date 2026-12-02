@@ -7,6 +7,10 @@ try:
     from theme import THEME
 except ImportError:
     THEME = "light"
+try:
+    from theme import STYLE
+except ImportError:
+    STYLE = "editorial"
 DARK = THEME == "dark"
 
 OUT = os.path.join(os.path.dirname(__file__), "..", "site")
@@ -91,6 +95,27 @@ def house(cls="", stretch=False):
     par = ' preserveAspectRatio="none"' if stretch else ""
     return f'<svg class="house roof-draw {cls}" viewBox="0 0 600 456"{par} aria-hidden="true" focusable="false">{pp}</svg>'
 
+def seal(cls=""):
+    """Round seal: REF facts set on a circle around a mini house line from the logo. Rotates slowly."""
+    txt = "REF BUILDERS • ROUGH TO FINISH • CAMPBELL, CA • "
+    return (f'<div class="seal {cls}" aria-hidden="true"><svg viewBox="0 0 120 120"><defs><path id="sealpath" d="M60 60 m-46 0 a46 46 0 1 1 92 0 a46 46 0 1 1 -92 0"/></defs>'
+            f'<g class="seal__ring"><text><textPath href="#sealpath" textLength="286">{txt}</textPath></text></g>'
+            f'<g class="seal__house" transform="translate(39 41) scale(.07)"><path d="M6 168 V448 H352"/><path d="M190 126 L417 6 L594 170 V448 H556"/></g></svg></div>')
+
+def svc_rail(head_html):
+    """Homepage services: horizontal rail of cards (photo with number and title, then summary and key scope items)."""
+    cards=""
+    for i,s_ in enumerate(SERVICES):
+        pts="".join(f"<li>{E(t)}</li>" for t,_ in s_["scope"][:3])
+        cards+=(f'<article class="svr"><a class="card__cover" href="{s_["slug"]}.html" aria-label="View Service: {E(s_["name"])}"></a>'
+                f'<div class="svr__media">{img(s_["img"], sizes="(max-width:640px) 85vw, 380px")}<span class="svr__n">{i+1:02d}</span><h3>{E(s_["name"])}</h3></div>'
+                f'<div class="svr__body"><p>{E(s_["short"])}</p><ul>{pts}</ul><span class="svr__go">View service{I["ar"]}</span></div></article>')
+    return f'''<div class="pslider svr-rail">
+  <div class="wrap svr-head">{head_html}<div class="pctl rv"><button type="button" data-prev aria-label="Previous service">{I["arl"]}</button><button type="button" data-next aria-label="Next service">{I["ar"]}</button></div></div>
+  <div class="ptrack svr-track" tabindex="0" aria-label="Services">{cards}</div>
+  <div class="wrap"><div class="pbar"><i></i></div></div>
+</div>'''
+
 # ---------------------------------------------------------------- NAV
 NAV = [
  ("Home","index.html",[]),
@@ -146,8 +171,8 @@ def head(title, desc, canon):
 <meta name="theme-color" content="{"#0f1110" if DARK else "#f8f7f3"}">
 <link rel="icon" type="image/png" href="assets/img/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@200;300;400;500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/css/site.css?v={ver("assets/css/site.css")}">{chr(10)+"<link rel=%sstylesheet%s href=%sassets/css/dark.css%s>" % ((chr(34),)*4) if DARK else ""}
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/site.css?v={ver("assets/css/site.css")}">{(chr(10)+"<link rel=%sstylesheet%s href=%sassets/css/theme-%s.css?v=%s%s>" % (chr(34),chr(34),chr(34),STYLE,ver("assets/css/theme-"+STYLE+".css"),chr(34))) if (canon=="" and not DARK) else ""}{chr(10)+"<link rel=%sstylesheet%s href=%sassets/css/dark.css%s>" % ((chr(34),)*4) if DARK else ""}
 <script type="application/ld+json">{json.dumps({"@context":"https://schema.org","@type":"GeneralContractor","name":"REF Builders","telephone":"+1-831-566-9040","email":BIZ["email"],"url":"https://www.refbuilders.com/","address":{"@type":"PostalAddress","streetAddress":"710 E McGlincy Ln, Ste 109","addressLocality":"Campbell","addressRegion":"CA","postalCode":"95008","addressCountry":"US"},"areaServed":["Santa Clara County","San Mateo County","Alameda County","San Francisco"],"sameAs":[BIZ["instagram"],BIZ["yelp"]]})}</script>
 </head>
 <body>'''
@@ -171,7 +196,7 @@ def form(fid, dark=True, btn_label="Send Inquiry"):
   <div class="form__ok full" role="status" tabindex="-1">Thank you. Your inquiry has been received and we will be in touch soon.</div>
 </form>'''
 
-def band(h2="Let's Talk About Your Project", sub="Tell us what you are planning. We will review the details and reach out to set up a time to talk."):
+def band(h2="Let's Talk About Your Project", sub="Tell us what you are planning. We will review the details and reach out to set up a time to talk.", light_form=False):
     contacts=[
         ("phone","Call us",BIZ["phone"],f'tel:{BIZ["tel"]}'),
         ("mail","Email",BIZ["email"],f'mailto:{BIZ["email"]}'),
@@ -191,14 +216,14 @@ def band(h2="Let's Talk About Your Project", sub="Tell us what you are planning.
     <div class="fband__form rv" style="--d:1">
       <div class="fcard">
         <div class="fcard__head"><h3>Request a consultation</h3><p>Fields marked * are required.</p></div>
-        {form("inquiry")}
+        {form("inquiry", dark=not light_form)}
       </div>
     </div>
   </div>
 </div></section>'''
 
-def footer(with_band=True, band_h2=None, band_sub=None):
-    b = band(*( [band_h2] + ([band_sub] if band_sub else []) )) if (with_band and band_h2) else (band() if with_band else "")
+def footer(with_band=True, band_h2=None, band_sub=None, light_form=False):
+    b = band(*( [band_h2] + ([band_sub] if band_sub else []) ), light_form=light_form) if (with_band and band_h2) else (band(light_form=light_form) if with_band else "")
     svc="".join(f'<li><a href="{s["slug"]}.html">{E(s["name"])}</a></li>' for s in SERVICES)
     prj="".join(f'<li><a href="{p["slug"]}.html">{E(p["name"])}</a></li>' for p in PROJECTS)
     return f'''{b}
@@ -220,14 +245,17 @@ def footer(with_band=True, band_h2=None, band_sub=None):
       <div><h3>Company</h3><ul><li><a href="index.html">Home</a></li><li><a href="about.html">About</a></li><li><a href="faqs.html">FAQs</a></li><li><a href="blog.html">Blogs</a></li><li><a href="service-areas.html">Service Areas</a></li><li><a href="contact.html">Contact</a></li></ul></div>
       <div><h3>Services</h3><ul>{svc}</ul></div>
       <div><h3>Projects</h3><ul>{prj}<li><a href="projects.html">All Projects</a></li></ul></div>
-      <div><h3>Our Office</h3><div class="ftr__map"><iframe title="Map of REF Builders office in Campbell, CA" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://www.google.com/maps?q=710+E+McGlincy+Ln+Ste+109,+Campbell,+CA+95008&amp;z=11&amp;output=embed"></iframe></div></div>
     </div>
+  </div>
+  <div class="ftr__mapband"><iframe title="Map of REF Builders office at 710 E McGlincy Ln, Campbell, CA" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://www.google.com/maps?q=REF+Builders,+710+E+McGlincy+Ln+Ste+109,+Campbell,+CA+95008&amp;z=15&amp;output=embed"></iframe></div>
+  <div class="wrap">
     <div class="ftr__bot">
       <p style="margin:0">&copy; 2026 REF Builders | Designed &amp; Managed by <a href="https://apexops.agency" target="_blank" rel="noopener">Apex Operations</a></p>
       <ul><li><a href="privacy-policy.html">Privacy Policy</a></li><li><a href="terms-and-conditions.html">Terms and Conditions</a></li><li><button type="button" class="termly-display-preferences">Cookie Preferences</button></li></ul>
     </div>
   </div>
 </footer>
+<script src="https://unpkg.com/lenis@1.1.13/dist/lenis.min.js" defer></script>
 <script src="assets/js/site.js?v={ver("assets/js/site.js")}" defer></script>
 </body>
 </html>'''
@@ -394,6 +422,15 @@ def write(fn, s):
     s = sentence_headings(s)
     s = s.replace("—", ",").replace("–", "-")
     s = toc(s)
+    # homepage: number the section labels inside <main> ("01", "02"...)
+    if fn == "index.html" and '<main id="main">' in s:
+        pre, rest = s.split('<main id="main">',1); body, post = rest.split('</main>',1)
+        n=[0]
+        def num(m):
+            n[0]+=1
+            return f'<span class="eyebrow rv" data-n="{n[0]:02d}"><span class="eb-n">{n[0]:02d}</span><span class="eb-l"></span>'
+        body = re.sub(r'(?<!<div class="hero__head">)<span class="eyebrow rv">', num, body)
+        s = pre+'<main id="main">'+body+'</main>'+post
     # button labels: wrap text so it can roll on hover (the copy in data-t rises into place)
     s = re.sub(r'(<(?:a|button|span) class="btn[^"]*"[^>]*>)([^<]+)(<span class="ar">)', lambda m: f'{m.group(1)}<span class="btn__t" data-t="{m.group(2).strip()}"><span>{m.group(2)}</span></span>{m.group(3)}', s)
     # dark panels: darkened project photo with a red glow behind the content, plus the house-line watermark
@@ -426,9 +463,10 @@ def page_home():
     areas_intro="We work across four Bay Area regions from our office in Campbell, with dedicated pages for the communities we serve most."
     s=head("General Contractor in Campbell, CA | REF Builders","REF Builders builds new homes, remodels, additions and ADUs across Santa Clara, San Mateo and Alameda counties and San Francisco.","")
     s+=header("Home", inner=False)
+    svc_head=f'''<div class="head-row"><div>{eyebrow("Services")}<h2 id="svc-h" data-split>Find your service. <em>From the foundation up.</em></h2></div><div><p class="lede rv">Eight residential and commercial services, each delivered with the same care for structure and finish.</p><div class="rv" style="margin-top:22px">{link("All services","services.html")}</div></div></div>'''
     s+=f'''<main id="main">
 <section class="hero" aria-label="Introduction">
-  <div class="hero__media"><video data-auto autoplay muted loop playsinline preload="metadata" poster="assets/img/hero-poster.jpg" aria-hidden="true"><source src="assets/video/ref-hero.mp4" type="video/mp4"></video></div>
+  <div class="hero__media"><video data-auto autoplay muted loop playsinline preload="metadata" poster="assets/img/hero-poster.jpg" aria-hidden="true"><source src="assets/video/ref-hero.mp4?v={ver("assets/video/ref-hero.mp4")}" type="video/mp4"></video></div>
   <div class="wrap hero__in">
     <div class="hero__grid">
       <div class="hero__head">{eyebrow("General Contractor in Campbell, CA")}<h1 data-split>Built right. <em>From foundation to finish.</em></h1></div>
@@ -443,14 +481,15 @@ def page_home():
     <h2 id="about-h" data-split>One team, from foundation <em>to final finish.</em></h2>
     <p class="lede rv">REF Builders is a residential and commercial general contractor in Campbell, led by Roberto Flamenco and Paula.</p>
     <p class="rv muted">Roberto began in construction after arriving in the United States at 17 and brings more than 25 years of hands-on experience in foundations, framing and engineering coordination. Paula coordinates the finishes that bring a completed property together.</p>
-    <div class="ab__duo rv"><div><span class="pill-badge">The rough</span><b>Roberto</b><small>Foundations, framing, engineering</small></div><div><span class="pill-badge">The finish</span><b>Paula</b><small>Finishes, selections, details</small></div></div>
-    <div class="rv">{btn("Meet Roberto and Paula","about.html")}</div>
+    <div class="rv ab__cta">{btn()}</div>
   </div>
   <div class="ab__media">
     {house("house--ab", stretch=True)}
     <div class="img ab__a wipe">{img("ext-front-2", para=True, sizes="(max-width:960px) 100vw, 45vw")}</div>
     <div class="img ab__b wipe" style="transition-delay:.2s">{img("int-kitchen", sizes="(max-width:960px) 60vw, 22vw")}</div>
     <div class="ab__stat rv" style="--d:3"><b><span data-count="25">25</span>+</b><small>years of hands-on construction experience</small></div>
+    <div class="ab__note rv" style="--d:4"><span class="ab__note-i">{I["pin"]}</span><span><b>Office in Campbell, CA</b><small>Serving four Bay Area regions</small></span></div>
+    {seal("seal--ab")}
   </div>
 </div></section>
 
@@ -461,10 +500,9 @@ def page_home():
   <div class="vcards">{"".join(f'<article class="vcard rv" style="--d:{i}"><div class="vcard__img">{img(VAL_IMG[i], sizes="(max-width:960px) 50vw, 25vw")}</div><div class="vcard__b"><span class="vcard__n">{i+1:02d}</span><h3>{E(t)}</h3><p>{E(d)}</p></div></article>' for i,(t,d) in enumerate(WHY))}</div>
 </div></section>
 
-<section class="sec" aria-labelledby="svc-h"><div class="wrap">
-  <div class="head-row"><div>{eyebrow("Services")}<h2 id="svc-h" data-split>Find your service. <em>From the foundation up.</em></h2></div><div><p class="lede rv">Eight residential and commercial services, each delivered with the same care for structure and finish.</p><div class="rv" style="margin-top:22px">{link("All services","services.html")}</div></div></div>
-  {svc_explorer()}
-</div></section>
+<section class="sec svc-sec" aria-labelledby="svc-h">
+  {svc_rail(svc_head)}
+</section>
 
 {steps_cards(PROCESS)}
 
@@ -487,9 +525,9 @@ def page_home():
   </div>
 </div></section>
 
-{faq_block(HOME_FAQ, stone=True)}
+{faq_block(HOME_FAQ, stone=True, side_extra='<div class="fq-img img wipe">'+img("int-great-room", sizes="(max-width:960px) 100vw, 40vw")+'<span class="fq-badge">Straight answers from Roberto and Paula. Call <a href="tel:'+BIZ["tel"]+'">'+BIZ["phone"]+'</a></span></div>')}
 </main>'''
-    s+=footer(True,"Ready to Start? Let's Talk About Your Project","Tell us what you are planning. We will review the details and reach out to set up a time to talk.")
+    s+=footer(True,"Ready to Start? Let's Talk About Your Project","Tell us what you are planning. We will review the details and reach out to set up a time to talk.", light_form=True)
     write("index.html", s)
 
 ABOUT_FAQ=[

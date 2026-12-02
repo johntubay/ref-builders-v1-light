@@ -55,18 +55,27 @@ cd build && python3 build.py      # rebuilds all 27 HTML pages in ../site
 Don't hand-edit the generated `site/*.html` files, because the next build overwrites them.
 
 ## Design system (Version 1 (Light))
-**Version 1, light: "Modern architectural"** (inspired by Nuvo ADU and the Vericlean preview)
-- Palette in `site.css` `:root`: paper `#f8f7f3`, stone `#efece6`, ink `#1c1f1d`, forest `#262b28` (dark panels), sage `#8a9a86` / `#5f6f5c`, and brand red `#d9161d` on buttons and badges only.
-- Headings are Outfit 500. The second phrase in `<em>` is muted grey, for example "Built right. *From foundation to finish.*"
-- Light sections alternate with stone sections that have a faint grid (`.grid-bg`). The map, featured projects and form band are dark rounded panels.
+**Dec 2 split:** the inner pages (everything except the homepage) use the pushed "design refresh" look from `site.css` only: dark full-screen heroes, inset dark panels with photo backgrounds, explore cards, dark form band. The theme stylesheet below loads on the **homepage only** (`head()` adds it when `canon == ""`).
+**Homepage look: "Warm editorial" + Vericlean ideas**, set by `STYLE = "editorial"` in `build/theme.py`: framed hero video, equal photo tiles, a horizontal service rail (`svc_rail()`), photo stage with floating cards and a rotating seal (`seal()`), FAQ photo with badge and numbered questions, dark closing band with a white form card.
+- `site/assets/css/theme-editorial.css`: cream and champagne surfaces, light oversized headlines, numbered letter-spaced labels in gold-taupe, soft 14-18px photo corners, pill buttons without the arrow circle, captions under photos, and inner heroes with the title on cream above an edge-to-edge photo.
+- The earlier "Light architectural" look is kept in `site/assets/css/theme-light.css`; set `STYLE = "light"` and rebuild to switch back. Notes for that look follow.
+
+**Alternative V1 look: "Light architectural"** (so V1 clearly differs from V2 dark)
+- Lives in `site/assets/css/theme-light.css`, loaded after `site.css` (the same pattern as V2's `dark.css`).
+- Palette (theme-light `:root`): paper `#fbfaf7`, stone `#f2efe9`, ink `#1b1e1c`, hairline `rgba(27,30,28,.13)`, red `#c8141b` as a fine accent. No dark panels: former `.sec--dark` sections and the footer form band are light stone sheets with a washed project photo and a faint red glow.
+- Crisp geometry: 6px / 4px / 3px corners, rectangular buttons, a full-width header bar (white when scrolled), blueprint grid surfaces and hairlines between sections.
+- Section labels are numbered at build time ("01", "02" ... inside `<main>`); the second phrase of a heading (`<em>`) is solid red.
+- The logo's house line (`house()` in build.py) frames the hero copy, the homepage About photos, and sits as a watermark in panels and the form band.
+- Inner pages: light "drawing sheet" hero with a framed photo, tags and an "On this page" list built from the page's H2s.
 - The footer is light and uses the dark logo (`ref-logo.png`).
+- The notes below describe the shared base in `site.css`; theme-light overrides its shapes and colors.
 
 Shared components (in `site.css`, defined once for both versions):
 - Floating pill header with a blur effect. It's see-through over the home hero and becomes a dark bar once you scroll.
 - Rounded corners: 28px for large panels, 20px for cards. Eyebrows are small pills with a red dot.
 - Buttons are red pills with a dark arrow circle; `.btn--light` is the white variant.
 - Home components: `.ab` (About, with a floating 25+ badge), `.vcards` (four staggered value cards), `.sx` (service explorer: hovering a tile swaps the large photo), `.scards` (six step cards with red number badges), `.mappanel` (dark map with a city list), `.inset` (featured-projects drone panel with glass cards).
-- Motion: word-by-word heading reveals (`data-split`), rounded image reveals (`.wipe`), fade-ups (`.rv`) and light parallax (`data-para`). All of it respects reduced motion.
+- Motion (Dec 2, modelled on the Pruneyard build): headings blur in word by word (`data-split`); all other text blurs in and rises as staggered blocks (`.rv`, plus `.tx` added by site.js to untagged text); photos mask-wipe up from the bottom while settling from 1.25x (`.wipe`); Lenis smooth scroll (loaded from unpkg, mouse and trackpad only); homepage hero video zooms in on load and shrinks into a rounded frame on scroll; homepage form band zooms up as it scrolls in; light parallax (`data-para`). Tilted entrances from the reference are left out (tilted cards are banned). All of it respects reduced motion.
 - Fonts: Outfit for headings and Inter for body, both from Google Fonts. There's no brand font guide, so the headings use a sans serif as the rules require.
 
 ## Open items before handoff or launch
